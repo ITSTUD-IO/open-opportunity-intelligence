@@ -1,6 +1,7 @@
 """Public bootstrap API; collection and opportunity data are not exposed."""
 
 from fastapi import FastAPI
+from apps.api.opportunities import router as opportunities_router
 
 app = FastAPI(
     title="Open Opportunity Intelligence",
@@ -8,6 +9,8 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None,
 )
+
+app.include_router(opportunities_router)
 
 
 @app.get("/")
