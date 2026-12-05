@@ -9,7 +9,7 @@ COPY apps/api/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt \
     && groupadd --gid 10001 app \
     && useradd --uid 10001 --gid app --no-create-home app
-COPY --chown=app:app apps/ /srv/apps/
+COPY --chown=app:app apps/api/ /srv/apps/api/
 COPY --chown=app:app packages/ /srv/packages/
 USER 10001:10001
 EXPOSE 8000
