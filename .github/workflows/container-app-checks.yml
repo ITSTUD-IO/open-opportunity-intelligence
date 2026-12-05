@@ -30,7 +30,7 @@ jobs:
       - name: Test public HTTP contract
         run: python -m unittest discover -s tests -p 'test_api.py' -v
       - name: Build container
-        run: docker build --tag oie-api:ci apps/api
+        run: docker build --file apps/api/Dockerfile --tag oie-api:ci .
       - name: Smoke-test container as its non-root user
         shell: bash
         run: |
