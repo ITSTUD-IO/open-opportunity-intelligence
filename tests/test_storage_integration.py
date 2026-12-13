@@ -3,6 +3,10 @@ import importlib.util
 import os
 import unittest
 import uuid
+import json
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 try:
@@ -53,6 +57,37 @@ class StorageIntegrationTests(unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM job_postings WHERE id=%s", (job["id"],))
             self.assertEqual(cur.fetchone()[0], 0)
+
+    def test_opportunity_cli_preserves_role_locations(self):
+        board = "test_cli_" + uuid.uuid4().hex[:16]
+        jobs = [{"id": uuid.uuid4().hex, "source": "greenhouse", "board": board,
+                 "source_job_id": str(i), "title": "Cloud Engineer",
+                 "url": "https://example.org/" + str(i), "location": location,
+                 "raw": {"content": "Build AWS services.", "internal_job_id": 42}}
+                for i, location in enumerate(("Berlin", "Vienna"))]
+        with psycopg.connect(os.environ["TEST_DATABASE_URL"]) as conn:
+            storage.upsert_snapshot(conn, "greenhouse", board, jobs)
+        with tempfile.TemporaryDirectory() as output:
+            report = Path(output) / "report.json"
+            env = dict(os.environ, DATABASE_URL=os.environ["TEST_DATABASE_URL"])
+            for board_args in (["--board", board], []):
+                with self.subTest(board_args=board_args):
+                    result = subprocess.run([sys.executable, "-m", "packages.signals.opportunity",
+                        *board_args, "--json-out", str(report),
+                        "--markdown-out", str(Path(output) / "report.md")],
+                        cwd=ROOT, env=env, capture_output=True, text=True, timeout=30)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    profiles = json.loads(report.read_text(encoding="utf-8"))["profiles"]
+                    profile = next(p for p in profiles if p["board"] == board)
+                    self.assertEqual(profile["roles_with_signals"], 1)
+                    self.assertEqual(profile["postings_with_signals"], 2)
+                    self.assertEqual(profile["score"], 35.71)
+                    self.assertEqual(profile["evidence"]["cloud"][0]["role_locations"], ["Berlin", "Vienna"])
+                    signals = subprocess.run([sys.executable, "-m", "packages.signals.rules", *board_args],
+                        cwd=ROOT, env=env, capture_output=True, text=True, timeout=30)
+                    self.assertEqual(signals.returncode, 0, signals.stderr)
+                    group = next(g for g in json.loads(signals.stdout)["groups"] if g["board"] == board)
+                    self.assertEqual(group["roles_with_signals"], 1)
 
 
 if __name__ == "__main__":

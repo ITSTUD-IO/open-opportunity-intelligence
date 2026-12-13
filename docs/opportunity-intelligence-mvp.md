@@ -6,13 +6,14 @@ The MVP converts deterministic technical hiring signals into **company-board res
 ### Aggregation
 - Input: active normalized postings already stored by the Greenhouse collector.
 - Group key: `source:board`, explicitly marked `unverified_source_board`.
-- Deduplicate by posting ID per board. Count a posting once per signal category and once for volume, even if it matches multiple keywords.
+- Deduplicate by posting ID, then group Greenhouse location publications by source/board/requisition. Count each role once per category and once for volume, even when its publications match multiple keywords. Retain every original posting URL and location in role evidence.
 - No external enrichment or LLM calls.
 
-### Explainable scoring v1 (0–100)
-Category presence adds fixed points (one contribution per category, regardless of number of matches):
+### Explainable scoring v3 (0–100)
 
-| Category | Points |
+Rule version 3 and role deduplication are unchanged. Scoring v3 replaces additive category-presence and volume bonuses with role-normalized evidence. Scores are naturally bounded; there is no hard clipping of an overflowing sum. Weights below are relative importance, not fixed point contributions:
+
+| Category | Relative weight |
 |---|---:|
 | Architecture | 18 |
 | Cloud | 15 |
@@ -21,11 +22,19 @@ Category presence adds fixed points (one contribution per category, regardless o
 | AI engineering | 17 |
 | Modernization | 20 |
 
-- Breadth: +5 for each additional distinct category beyond the first, capped at +15.
-- Volume: +2 for each additional distinct posting with at least one signal, capped at +15.
-- Final score: `min(100, category points + breadth + volume)`.
-- The JSON includes `raw_score`, individual contributions, category counts, and evidence URLs. Weights can be supplied to `aggregate(..., weights=...)` and are validated.
-- Scores saturate quickly for large employers. They are intended for initial triage and require empirical calibration before comparing organizations of very different sizes.
+For `N` observed roles, let `e[r,c]` be the strongest evidence for role `r` in category `c`: 1.0 for a title-supported (`medium`) signal, 0.5 for description-only (`low`), 0 for no signal. Multiple postings and repeated terms never add strength to the same role/category.
+
+```text
+category intensity = 75 × Σc [(weight[c] / Σweights) × Σr e[r,c] / N]
+signal density     = 25 × Σr max(e[r,c] for positively weighted categories) / N
+score              = round(category intensity + signal density, 2)
+```
+
+There is **no absolute volume bonus**. Scaling the same role mix up or down leaves the score unchanged. More unrelated roles dilute the observed technical-hiring focus instead of increasing priority. All-zero weights yield zero; a zero-weight category cannot contribute through density. Custom weights are relative: rescaling every weight equally has no effect, and scores from different weight configurations should not be compared as equivalent measurements.
+
+The 75/25 split and 1.0/0.5 evidence strengths are inspectable initial heuristics, not empirically calibrated confidence probabilities. Six description-only categories on a single role score 50, rather than automatically clipping to 100. A theoretical 100 requires maximum evidence in every positively weighted category on every observed role. A small sample may still score highly: `sample_support` separately marks one, two-to-four, or at least five signal-bearing roles, without adding size-dependent points.
+
+JSON retains category/posting counts and all evidence URLs, and adds `normalization`, `signal_role_share`, `score_components` and `sample_support`. The denominator is all deduplicated **observed source-board roles**, not verified employee count or the whole labor market. Incomplete source coverage, missing descriptions, hiring mix and unresolved roles can affect comparability. Do not mix v2 and v3 scores as if their numerical scales were equivalent. Human review and broader calibration remain necessary.
 
 ### CLI
 Requires a configured PostgreSQL database with the schema and postings from the existing collector:

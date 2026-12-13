@@ -23,14 +23,14 @@ def opportunities(authorization: str | None = Header(default=None), limit: int =
     if not 1 <= limit <= 100:
         raise HTTPException(status_code=422, detail="limit must be 1..100")
     import psycopg
-    from packages.signals.opportunity import aggregate
+    from packages.signals.opportunity import aggregate, SCORING_VERSION
     with psycopg.connect(database_url, connect_timeout=5) as conn:
         with conn.cursor() as cur:
-            cur.execute("""SELECT id, source, board, title, url, raw
+            cur.execute("""SELECT id, source, board, title, url, location, raw
                            FROM job_postings WHERE active=TRUE
                            ORDER BY board, id LIMIT 10000""")
-            jobs = [dict(zip(("id", "source", "board", "title", "url", "raw"), row))
+            jobs = [dict(zip(("id", "source", "board", "title", "url", "location", "raw"), row))
                     for row in cur.fetchall()]
     profiles = aggregate(jobs)
-    return {"scoring_version": "1", "profiles": profiles[:limit],
+    return {"scoring_version": SCORING_VERSION, "profiles": profiles[:limit],
             "postings_analyzed": len(jobs), "identity_verified": False}
