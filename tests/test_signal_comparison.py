@@ -29,7 +29,13 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(result["added_signals"], [])
         self.assertEqual(result["postings_with_signals_v1"], 4)
         self.assertEqual(result["postings_with_signals_v2"], 2)
-        self.assertEqual(rules.RULE_VERSION, "2")
+        self.assertEqual(rules.RULE_VERSION, "3")
+
+    def test_historical_baseline_is_not_rewritten_by_current_rules(self):
+        result = compare_versions.compare([posting("url", "Accountant", "Visit app.example.cloud/register")])
+        self.assertEqual(result["category_counts_v2"], {"cloud": 1})
+        self.assertEqual(result["category_counts_current"], {})
+        self.assertEqual(result["removed_since_v2"], [{"id": "url", "category": "cloud"}])
 
     def test_empty_snapshot(self):
         result = compare_versions.compare([])

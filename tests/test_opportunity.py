@@ -31,9 +31,9 @@ class OpportunityTests(unittest.TestCase):
         self.assertEqual(p["category_counts"], {
             "ai_engineering": 1, "architecture": 1, "cloud": 2,
             "devops": 1, "platform_engineering": 1})
-        self.assertEqual(p["score"], 100)
-        self.assertEqual(p["raw_score"], 102)
-        self.assertEqual(sum(c["points"] for c in p["contributions"]), p["raw_score"])
+        self.assertEqual(p["score"], 12.14)
+        self.assertAlmostEqual(p["raw_score"], 12.142857, places=6)
+        self.assertAlmostEqual(sum(c["points"] for c in p["contributions"]), p["raw_score"], places=5)
         self.assertIn("https://stripe.com/jobs/search?gh_jid=8203973", markdown_report(profiles))
 
     def test_duplicate_posting_not_double_counted(self):
@@ -54,10 +54,10 @@ class OpportunityTests(unittest.TestCase):
         self.assertIn("research priorities", markdown_report([]))
 
     def test_configurable_weights(self):
-        weights = {k: 0 for k in ("architecture", "cloud", "platform_engineering",
+        weights = {k: 1 for k in ("architecture", "cloud", "platform_engineering",
                                    "devops", "ai_engineering", "modernization")}
-        weights["cloud"] = 7
-        self.assertEqual(aggregate([job("a", "Cloud Engineer", "")], weights=weights)[0]["score"], 7)
+        weights["cloud"] = 2
+        self.assertEqual(aggregate([job("a", "Cloud Engineer", "")], weights=weights)[0]["score"], 46.43)
         with self.assertRaises(ValueError):
             aggregate([job("a", "Cloud Engineer", "")], weights={"cloud": 10})
 
@@ -66,7 +66,7 @@ class OpportunityTests(unittest.TestCase):
         a = aggregate(jobs)
         self.assertEqual(a, aggregate(list(reversed(jobs))))
         self.assertLessEqual(a[0]["score"], 100)
-        self.assertEqual(a[0]["score"], 30)
+        self.assertEqual(a[0]["score"], 35.71)
 
 
 if __name__ == "__main__":

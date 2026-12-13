@@ -18,7 +18,7 @@ def test_dach_benchmark_does_not_invent_scores_for_missing_sources():
         "id": "1", "source": source, "board": board, "title": "Cloud Engineer",
         "url": "https://example.com/1", "raw": {"content": "AWS"}
     }])
-    assert result["results"][0]["profile"]["score"] == 15
+    assert result["results"][0]["profile"]["score"] == 35.71
     assert result["results"][1]["result"] == "not_collected"
     assert "profile" not in result["results"][1]
 

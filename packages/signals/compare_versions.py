@@ -1,36 +1,22 @@
-"""Compare v1 keyword-only and v2 guarded signals on the exact same jobs.
-
-v1 is reconstructed by disabling the only v2 behavioral change: role-context
-suppression. Both versions share the unchanged keyword patterns and parser.
-"""
+"""Compare frozen v1/v2 rules and current rules on the exact same jobs."""
 from __future__ import annotations
 
 import argparse
 import json
 from collections import Counter
-from contextlib import contextmanager
 
 try:
     from . import rules
+    from . import legacy_rules_v2
 except ImportError:
     import rules
-
-
-@contextmanager
-def baseline_v1():
-    original_guard, original_version = rules.suppress_weak_match, rules.RULE_VERSION
-    try:
-        rules.suppress_weak_match = lambda category, title, matches, fields: False
-        rules.RULE_VERSION = "1"
-        yield
-    finally:
-        rules.suppress_weak_match, rules.RULE_VERSION = original_guard, original_version
+    import legacy_rules_v2
 
 
 def compare(jobs: list[dict]) -> dict:
-    with baseline_v1():
-        before = {str(j["id"]): {s["category"] for s in rules.detect(j)} for j in jobs}
-    after = {str(j["id"]): {s["category"] for s in rules.detect(j)} for j in jobs}
+    before = {str(j["id"]): {s["category"] for s in legacy_rules_v2.detect(j, guarded=False)} for j in jobs}
+    after = {str(j["id"]): {s["category"] for s in legacy_rules_v2.detect(j)} for j in jobs}
+    current = {str(j["id"]): {s["category"] for s in rules.detect(j)} for j in jobs}
     by_id = {str(j["id"]): j for j in jobs}
     removed = []
     added = []
@@ -41,7 +27,8 @@ def compare(jobs: list[dict]) -> dict:
         for category in sorted(after[job_id] - before[job_id]):
             added.append({"id": job_id, "title": job.get("title"), "url": job.get("url"), "category": category})
     return {
-        "method": "same_snapshot_v1_keyword_baseline_vs_v2_context_guards",
+        "method": "same_snapshot_frozen_v1_v2_vs_current",
+        "current_rule_version": rules.RULE_VERSION,
         "postings_analyzed": len(jobs),
         "postings_with_signals_v1": sum(bool(v) for v in before.values()),
         "postings_with_signals_v2": sum(bool(v) for v in after.values()),
@@ -49,6 +36,10 @@ def compare(jobs: list[dict]) -> dict:
         "category_counts_v2": dict(sorted(Counter(c for cats in after.values() for c in cats).items())),
         "removed_signals": removed,
         "added_signals": added,
+        "postings_with_signals_current": sum(bool(v) for v in current.values()),
+        "category_counts_current": dict(sorted(Counter(c for cats in current.values() for c in cats).items())),
+        "removed_since_v2": [{"id": job_id, "category": category} for job_id in sorted(after) for category in sorted(after[job_id] - current[job_id])],
+        "added_since_v2": [{"id": job_id, "category": category} for job_id in sorted(after) for category in sorted(current[job_id] - after[job_id])],
         "review_required": "Inspect every removed signal for unintended loss; no population-wide accuracy claim.",
     }
 

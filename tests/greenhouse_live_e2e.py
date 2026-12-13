@@ -63,7 +63,8 @@ report_dir.mkdir(exist_ok=True)
 print('OPPORTUNITY_EVIDENCE ' + json.dumps({'board': board, 'postings_analyzed': len(jobs), 'profiles': [{'company_key': p['company_key'], 'score': p['score'], 'raw_score': p['raw_score'], 'postings_with_signals': p['postings_with_signals'], 'category_counts': p['category_counts'], 'contributions': p['contributions']} for p in profiles]}, sort_keys=True))
 groups = summarize(jobs)
 review_queue = review_sample(jobs, detect, per_category=3, negatives=5)
-signal_counts = groups[0]["categories"] if groups else {}
+signal_counts = groups[0]["posting_categories"] if groups else {}
+role_counts = groups[0]["categories"] if groups else {}
 postings_with_signals = groups[0]["postings_with_signals"] if groups else 0
 descriptions_present = sum(bool((j.get("raw") or {}).get("content")) for j in jobs)
 print("SIGNAL_VERSION_COMPARISON " + json.dumps(compare(jobs), ensure_ascii=False, sort_keys=True))
@@ -73,6 +74,7 @@ print("SIGNAL_EVIDENCE " + json.dumps({
     "postings_with_descriptions": descriptions_present,
     "postings_with_signals": postings_with_signals,
     "category_posting_counts": signal_counts,
+    "category_role_counts": role_counts,
     "rule_version": RULE_VERSION,
     "caveat": "Keyword signals, not verified consulting demand"
 }, sort_keys=True))
